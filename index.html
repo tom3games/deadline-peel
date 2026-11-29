@@ -149,6 +149,14 @@ a{-webkit-tap-highlight-color:transparent}
 .stRow .qSq svg{width:50%;height:50%}
 /* 背の低い画面: スタート画面の広告の上下の余白を詰める（広告の枠 #tmStartAd は横丁が足す） */
 @media (max-height:720px){#tmStartAd{margin-top:26px!important;margin-bottom:12px!important}}
+/* 背の低い画面: 広告の場所のため、見出しとシールを小さくする */
+.stRow>#bStart{flex:none;width:132px!important}
+@media (max-height:720px){
+  #vTitle{padding-top:calc(50px + env(safe-area-inset-top))}
+  .lbl{font-size:clamp(26px,8vw,34px);padding:5px 14px 7px}
+  .tape{font-size:16px;padding:4px 14px 3px}
+  .stRow>#bStart{width:112px!important;height:112px;font-size:23px}
+}
 </style>
 </head>
 <body>
