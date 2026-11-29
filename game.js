@@ -763,7 +763,7 @@ function renderEnd() {
     const more = document.createElement('div'); more.className = 'nt more'; more.textContent = u.more(rows.length - shown); box.appendChild(more)
     while (box.scrollHeight > box.clientHeight + 1 && shown > 0) { box.removeChild(box.children[shown - 1]); shown--; more.textContent = u.more(rows.length - shown) }
   }
-  $('#bAgain').textContent = u.again; $('#bSave').textContent = u.save; $('#bPost').textContent = u.post
+  $('#bAgain').textContent = u.again; $('#bPost').textContent = u.post
   drawWall($('#endWall'))
 }
 function drawBall(c, x, y, r, n) {
@@ -824,15 +824,6 @@ function drawCard() {
   x.fillStyle = 'rgba(244,240,234,.8)'; x.font = `400 34px ${FH}`; x.fillText(tx('明日締切なのに、シール剥がしが止まらない', 'Deadline Tomorrow. Can\'t Stop Peeling.'), W0 / 2, H0 - 70)
   x.font = '500 26px -apple-system,sans-serif'; x.fillStyle = 'rgba(244,240,234,.55)'; x.fillText('tom3games.com/play/deadline-peel/', W0 / 2, H0 - 30)
   return c
-}
-async function saveCard() {
-  const c = drawCard()
-  if (window.TM) TM.share('save')
-  const blob = await new Promise(r => c.toBlob(r, 'image/png'))
-  if (!blob) return
-  const file = new File([blob], 'deadline-peel.png', { type: 'image/png' })
-  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return } } catch (e) { if (e && e.name === 'AbortError') return }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'deadline-peel.png'; document.body.appendChild(a); a.click(); a.remove()
 }
 function postX() {
   const R = G.R, u = T()
@@ -1325,7 +1316,6 @@ $('#howClose').addEventListener('click', () => { $('#how').hidden = true })
 $('#bLang').addEventListener('click', () => { lang = lang === 'ja' ? 'en' : 'ja'; try { localStorage.setItem('dpl_lang', lang) } catch (e) {} buildTitle(); buildHow(); if (G.mode === 'end') renderEnd(); else { G.stickers = G.mode === 'title' ? buildStage(0) : G.stickers } })
 $('#bMute').addEventListener('click', () => { Snd.init(); toggleMute() })
 $('#bAgain').addEventListener('click', () => { Snd.init(); sfx('pull', { vol: 0.7 }); startGame() })
-$('#bSave').addEventListener('click', saveCard)
 $('#bPost').addEventListener('click', postX)
 addEventListener('resize', () => { layout(); if (G.mode === 'end') renderEnd() })
 document.addEventListener('visibilitychange', () => { if (!document.hidden) last = performance.now() })
