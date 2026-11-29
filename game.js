@@ -763,7 +763,7 @@ function renderEnd() {
     const more = document.createElement('div'); more.className = 'nt more'; more.textContent = u.more(rows.length - shown); box.appendChild(more)
     while (box.scrollHeight > box.clientHeight + 1 && shown > 0) { box.removeChild(box.children[shown - 1]); shown--; more.textContent = u.more(rows.length - shown) }
   }
-  $('#bAgain').textContent = u.again; $('#bPost').textContent = u.post
+  $('#bAgain').textContent = u.again; $('#bPost').setAttribute('aria-label', u.post)
   drawWall($('#endWall'))
 }
 function drawBall(c, x, y, r, n) {
