@@ -1283,7 +1283,7 @@ function show(id) {
 function buildTitle() {
   const u = T()
   $('#t1').textContent = u.title1; $('#t2').textContent = u.title2; $('#t3').innerHTML = `<em>${esc(u.title3)}</em>`
-  $('#bStart').textContent = u.start; $('#bHow').textContent = u.how; $('#bLang').textContent = u.lang
+  $('#bStart').textContent = u.start; $('#bHow').setAttribute('aria-label', u.how); $('#bLang').textContent = u.lang
   document.documentElement.lang = lang
 }
 function buildHow() {
