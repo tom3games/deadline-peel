@@ -3,10 +3,25 @@
 window.__jsUp = true
 const $ = s => document.querySelector(s)
 const STEP = 1 / 60
-let lang = 'ja'
-try { const l = localStorage.getItem('dpl_lang'); if (l === 'ja' || l === 'en') lang = l; else if (!/^ja/i.test(navigator.language || 'ja')) lang = 'en' } catch (e) {}
+// 言語: ?lang=ko などで固定して開ける。無ければ保存値、無ければ端末の言語（2026-12-02 韓国語版）
+const LANGS = ['ja', 'en', 'ko'], LANG_LABEL = { ja: 'JA', en: 'EN', ko: '한국' }
+let lang = (n => /^ja/i.test(n) ? 'ja' : /^ko/i.test(n) ? 'ko' : 'en')(navigator.language || 'ja')
+try { const l = localStorage.getItem('dpl_lang'); if (LANGS.includes(l)) lang = l } catch (e) {}
+{ const q = (new URLSearchParams(location.search).get('lang') || '').slice(0, 2); if (LANGS.includes(q)) lang = q }
+const S3 = (ja, en, ko) => lang === 'ja' ? ja : lang === 'ko' ? ko : en
+// 言語: ボタンで3つの一覧を開いて選ぶ。外を押すと閉じ、その1回は下に通さない（2026-12-02）
+const LANG_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;margin-right:4px;fill:none;stroke:currentColor;stroke-width:2;flex:none;vertical-align:middle"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>'
+function langMenu(open) { const m = document.getElementById('langMenu'), b = document.getElementById('bLang'); m.hidden = !open; b.setAttribute('aria-expanded', String(open)); if (!open) return; const r = b.getBoundingClientRect(), mh = m.offsetHeight, mw = m.offsetWidth; let top = r.bottom + 6; if (top + mh > innerHeight - 4) top = Math.max(4, r.top - mh - 6); m.style.top = Math.round(top) + 'px'; if (r.right - mw < 4) { m.style.left = Math.round(Math.max(4, r.left)) + 'px'; m.style.right = 'auto' } else { m.style.right = Math.max(4, Math.round(innerWidth - r.right)) + 'px'; m.style.left = 'auto' } }
+function langButton() { document.getElementById('bLang').innerHTML = LANG_ICON + LANG_LABEL[lang]; document.querySelectorAll('#langMenu [data-l]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.l === lang))) }
+function bindLangMenu(pick) {
+  document.getElementById('bLang').addEventListener('click', e => { e.stopPropagation(); langMenu(document.getElementById('langMenu').hidden) })
+  document.querySelectorAll('#langMenu [data-l]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); langMenu(false); pick(b.dataset.l) }))
+  const shut = e => { const m = document.getElementById('langMenu'); if (m.hidden || e.target.closest('#langMenu,#bLang')) return; if (e.type === 'click') langMenu(false); e.preventDefault(); e.stopPropagation() }
+  for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click']) document.addEventListener(ev, shut, { capture: true, passive: false })
+}
+
 const T = () => DATA.ui[lang]
-const L = o => (o && (o[lang] != null ? o[lang] : o.ja)) || ''
+const L = o => (o && (lang === 'ko' && typeof o.ja === 'string' ? (window.DLKO[o.ja] ?? o.en) : o[lang] != null ? o[lang] : o.ja)) || ''
 let seed = (Date.now() % 2147483646) + 1
 const rnd = () => (seed = seed * 16807 % 2147483647, (seed - 1) / 2147483646)
 const rr = (a, b) => a + rnd() * (b - a)
@@ -14,10 +29,11 @@ const pick = a => a[Math.floor(rnd() * a.length)]
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const lerp = (a, b, t) => a + (b - a) * t
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
-const tx = (ja, en) => lang === 'ja' ? ja : en
-const FG = '"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif'
-const FH = '"Yusei Magic","Hiragino Maru Gothic ProN",sans-serif'
-const FA = '"Zen Antique","Hiragino Mincho ProN",serif'
+// 韓国語は ko.js の辞書（日本語の文がキー）
+const tx = (ja, en) => lang === 'ja' ? ja : lang === 'ko' ? (window.DLKO[ja] ?? en) : en
+const FG = '"Zen Kaku Gothic New","Gothic A1","Hiragino Kaku Gothic ProN","Hiragino Sans","Apple SD Gothic Neo",sans-serif'
+const FH = '"Yusei Magic","Gaegu","Hiragino Maru Gothic ProN","Apple SD Gothic Neo",sans-serif'
+const FA = '"Zen Antique","Nanum Myeongjo","Hiragino Mincho ProN","AppleMyungjo",serif'
 // 見た目だけの乱数（ゲームの乱数とは別。毎回同じ木目・星・クレーター）
 function vr(n) { let s = n * 9301 + 49297; return () => (s = (s * 9301 + 49297) % 233280, s / 233280) }
 
@@ -143,8 +159,8 @@ const ART = {
   half(c, s) {
     const r = s.shape.r
     shapeFill(c, s, '#e8402a'); c.beginPath(); c.arc(0, 0, r - 4, 0, Math.PI * 2); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.5; c.stroke()
-    txt(c, tx('半額', '50%'), 0, lang === 'ja' ? 0 : -4, `900 ${Math.round(r * 0.72)}px ${FG}`, '#fff')
-    if (lang !== 'ja') txt(c, 'OFF', 0, r * 0.42, `900 ${Math.round(r * 0.36)}px ${FG}`, '#fff')
+    txt(c, tx('半額', '50%'), 0, lang === 'en' ? -4 : 0, `900 ${Math.round(r * 0.72)}px ${FG}`, '#fff')
+    if (lang === 'en') txt(c, 'OFF', 0, r * 0.42, `900 ${Math.round(r * 0.36)}px ${FG}`, '#fff')
   },
   star(c, s) {
     const r = s.shape.r, g = c.createLinearGradient(-r, -r, r, r); g.addColorStop(0, '#fff3a0'); g.addColorStop(0.45, '#f2c230'); g.addColorStop(1, '#c48a12')
@@ -276,7 +292,7 @@ function buildStage(k) {
     add({ kind: 'mem', shape: { t: 'rect', w: 66, h: 30, r: 3 }, rot: 0.03, vs: 200, hint: 'bl', ghost: '#cfd2d8', col: '#1e1f22' }, -86, 138)
     add({ kind: 'eco', shape: { t: 'rect', w: 62, h: 38, r: 6 }, rot: -0.05, vs: 200, hint: 'br', ghost: '#cfd2d8', col: '#2e9e4f' }, 86, 136)
   } else if (k === 3) {
-    const chars = ['は', 'な', 'ま', 'る', '湯']
+    const chars = lang === 'ko' ? ['하', '나', '마', '루', '탕'] : ['は', 'な', 'ま', 'る', '湯']
     chars.forEach((ch, i) => add({ kind: 'letter', shape: { t: 'text', ch, size: 60, dy: 3 }, vs: 230, back: '#d9d6cf', ghost: '#1c2a5e', hint: 'text', col: '#fbf7ec' }, -128 + i * 64, 4))
     add({ kind: 'teikyu', shape: { t: 'rect', w: 66, h: 26, r: 3 }, rot: 0.08, vs: 220, hint: 'br', ghost: '#1c2a5e', col: '#c8281e' }, 114, -36)
   } else if (k === 4) {
@@ -716,6 +732,7 @@ function whenText(min) {
   return u.years(Math.floor(m / 525600))
 }
 function agoText(d) {
+  if (lang === 'ko') { if (d < 60) return `${Math.max(1, Math.floor(d))}분 전`; if (d < 1440) return `${Math.floor(d / 60)}시간 전`; if (d < 525600) return `${Math.floor(d / 1440)}일 전`; return `${Math.floor(d / 525600)}년 전` }
   if (lang === 'ja') { if (d < 60) return `${Math.max(1, Math.floor(d))}分前`; if (d < 1440) return `${Math.floor(d / 60)}時間前`; if (d < 525600) return `${Math.floor(d / 1440)}日前`; return `${Math.floor(d / 525600)}年前` }
   if (d < 60) return `${Math.max(1, Math.floor(d))}m ago`; if (d < 1440) return `${Math.floor(d / 60)}h ago`; if (d < 525600) return `${Math.floor(d / 1440)}d ago`; return `${Math.floor(d / 525600)}y ago`
 }
@@ -937,7 +954,7 @@ const STATIC = [
     const [x, y] = objC(3)
     // 銭湯の建物（空は抜いてある）。煙突は屋根の奥
     c.fillStyle = '#6d625a'; c.fillRect(W - 92, y - 230, 26, 150); c.fillStyle = '#5a504a'; c.fillRect(W - 92, y - 230, 7, 150); c.fillStyle = '#3a3330'; c.fillRect(W - 96, y - 236, 34, 8)
-    txt(c, 'ゆ', W - 79, y - 190, `18px ${FA}`, '#f3ece0')
+    txt(c, S3('ゆ', 'ゆ', '탕'), W - 79, y - 190, `18px ${FA}`, '#f3ece0')
     c.fillStyle = '#4b3b30'; c.fillRect(0, y - 100, W, H - (y - 100))
     const pr = vr(13); for (let px = 0; px < W; px += 16) { c.fillStyle = `rgba(0,0,0,${0.08 + pr() * 0.12})`; c.fillRect(px, y - 100, 1.5, H); c.fillStyle = `rgba(255,220,180,${pr() * 0.04})`; c.fillRect(px + 2, y - 100, 12, H) }
     c.fillStyle = '#3b2e26'; c.beginPath(); c.moveTo(-10, y - 92); c.lineTo(W / 2, y - 150); c.lineTo(W + 10, y - 92); c.closePath(); c.fill()
@@ -948,7 +965,7 @@ const STATIC = [
     // 入り口とのれん
     const ny = y + 92; c.fillStyle = '#20180f'; c.fillRect(x - 80, ny, 160, H - ny)
     c.fillStyle = '#1f3a8a'; for (let i = 0; i < 4; i++) c.fillRect(x - 76 + i * 38.5, ny + 4, 36, 66)
-    txt(c, 'ゆ', x, ny + 36, `52px ${FA}`, '#f6f1e4')
+    txt(c, S3('ゆ', 'ゆ', '탕'), x, ny + 36, `52px ${FA}`, '#f6f1e4')
     // 提灯
     for (const lx of [x - 112, x + 112]) { c.fillStyle = '#2a201b'; c.fillRect(lx - 1, ny - 8, 2, 10); const lg = c.createRadialGradient(lx, ny + 20, 2, lx, ny + 20, 26); lg.addColorStop(0, '#ffe7b0'); lg.addColorStop(1, '#d2462e'); c.fillStyle = lg; c.beginPath(); c.ellipse(lx, ny + 20, 13, 18, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#2a201b'; c.fillRect(lx - 8, ny + 1, 16, 3); c.fillRect(lx - 8, ny + 37, 16, 3) }
     c.fillStyle = '#5a5048'; c.fillRect(0, H - 58, W, 58); c.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 0; i < W; i += 40) c.fillRect(i, H - 58, 1.5, 58)
@@ -1071,7 +1088,7 @@ function drawScreen(c) {
   if ((G.t * 2 | 0) % 2) { c.fillStyle = '#222'; c.fillRect(sx + 14, sy + 40, 1.5, 12) }
   const over = G.clock >= 1980
   const unread = G.log.filter(e => e.src === 'phone' || e.src === 'door').length
-  if (unread) { c.fillStyle = '#e0352b'; rrectFill(c, sx + w - 62, sy + 20, 54, 16, 8); txt(c, tx(`未読 ${unread}`, `${unread} unread`), sx + w - 35, sy + 28, `700 9px ${FG}`, '#fff') }
+  if (unread) { c.fillStyle = '#e0352b'; rrectFill(c, sx + w - 62, sy + 20, 54, 16, 8); txt(c, S3(`未読 ${unread}`, `${unread} unread`, `읽지 않음 ${unread}`), sx + w - 35, sy + 28, `700 9px ${FG}`, '#fff') }
   if (over) { c.fillStyle = '#d1453b'; c.fillRect(sx, sy + h - 40, w, 26); txt(c, tx('提出期限を過ぎました', 'The deadline has passed'), sx + w / 2, sy + h - 27, `900 13px ${FG}`, '#fff') }
 }
 
@@ -1283,7 +1300,7 @@ function show(id) {
 function buildTitle() {
   const u = T()
   $('#t1').textContent = u.title1; $('#t2').textContent = u.title2; $('#t3').innerHTML = `<em>${esc(u.title3)}</em>`
-  $('#bStart').textContent = u.start; $('#bHow').setAttribute('aria-label', u.how); $('#bLang').textContent = u.lang
+  $('#bStart').textContent = u.start; $('#bHow').setAttribute('aria-label', u.how); langButton()
   document.documentElement.lang = lang
 }
 function buildHow() {
@@ -1313,7 +1330,7 @@ $('#bStart').addEventListener('click', () => {
 })
 $('#bHow').addEventListener('click', () => { buildHow(); $('#how').hidden = false })
 $('#howClose').addEventListener('click', () => { $('#how').hidden = true })
-$('#bLang').addEventListener('click', () => { lang = lang === 'ja' ? 'en' : 'ja'; try { localStorage.setItem('dpl_lang', lang) } catch (e) {} buildTitle(); buildHow(); if (G.mode === 'end') renderEnd(); else { G.stickers = G.mode === 'title' ? buildStage(0) : G.stickers } })
+bindLangMenu(l => { lang = l; try { localStorage.setItem('dpl_lang', lang) } catch (e) {} buildTitle(); buildHow(); if (G.mode === 'end') renderEnd(); else { G.stickers = G.mode === 'title' ? buildStage(0) : G.stickers } })
 $('#bMute').addEventListener('click', () => { Snd.init(); toggleMute() })
 $('#bAgain').addEventListener('click', () => { Snd.init(); sfx('pull', { vol: 0.7 }); startGame() })
 $('#bPost').addEventListener('click', postX)
@@ -1363,6 +1380,7 @@ function autoplay() {
     jobs.push(document.fonts.load('900 20px "Zen Kaku Gothic New"', 'シール剥がしが止まらない半額2割引498円ガス点検済'))
     jobs.push(document.fonts.load('700 20px "Zen Kaku Gothic New"', '企画書'))
     jobs.push(document.fonts.load('60px "Zen Antique"', 'はなまる湯ゆ'))
+    if (lang === 'ko') jobs.push(document.fonts.load('800 60px "Nanum Myeongjo"', '하나마루탕'), document.fonts.load('900 20px "Gothic A1"', '가'), document.fonts.load('20px "Gaegu"', '가'))
   }
   let done = 0
   const bar = $('#loadBar i'), total = jobs.length + 1
